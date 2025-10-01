@@ -38,6 +38,7 @@ kotlinx-serialization-json = "1.8.1"
 logback-android = "3.0.0"
 material = "1.12.0"
 opencds-cqf-fhir = "3.8.0"
+opencds-cqf-fhir-opensrp = "3.8.0-opensrp-hotfix-SNAPSHOT"
 truth = "1.1.5"
 uiautomator = "2.3.0"
 
@@ -105,6 +106,7 @@ kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-t
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization-json" }
 logback-android = { module = "com.github.tony19:logback-android", version.ref = "logback-android" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+opencds-cqf-fhir-cql = { module = "org.smartregister:cqf-fhir-cql", version.ref = "opencds-cqf-fhir-opensrp" }
 opencds-cqf-fhir-cr = { module = "org.opencds.cqf.fhir:cqf-fhir-cr", version.ref = "opencds-cqf-fhir" }
 opencds-cqf-fhir-jackson = { module = "org.opencds.cqf.fhir:cqf-fhir-jackson", version.ref = "opencds-cqf-fhir" }
 opencds-cqf-fhir-utility = { module = "org.opencds.cqf.fhir:cqf-fhir-utility", version.ref = "opencds-cqf-fhir" }
