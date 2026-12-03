@@ -19,6 +19,7 @@ package com.google.android.fhir.datacapture.validation
 import android.content.Context
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
+import com.google.android.fhir.datacapture.extensions.EXTENSION_ENABLE_WHEN_EXPRESSION_URL
 import com.google.android.fhir.datacapture.extensions.EXTENSION_HIDDEN_URL
 import com.google.android.fhir.datacapture.extensions.packRepeatedGroups
 import com.google.common.truth.Truth.assertThat
@@ -31,6 +32,7 @@ import org.hl7.fhir.r4.model.DateTimeType
 import org.hl7.fhir.r4.model.DateType
 import org.hl7.fhir.r4.model.DecimalType
 import org.hl7.fhir.r4.model.Enumeration
+import org.hl7.fhir.r4.model.Expression
 import org.hl7.fhir.r4.model.IntegerType
 import org.hl7.fhir.r4.model.Quantity
 import org.hl7.fhir.r4.model.Questionnaire
@@ -254,6 +256,82 @@ class QuestionnaireResponseValidatorTest {
         )
       assertThat(result.keys).containsExactly("q1")
       assertThat(result["q1"]).containsExactly(Valid)
+    }
+  }
+
+  @Test
+  fun `required item present in the response is ignored when enableWhen is false`() {
+    val (questionnaire, questionnaireResponse) =
+      questionnaireWithRequiredFollowUp(q1Answer = false, gate = EnablementGate.ENABLE_WHEN)
+
+    runTest {
+      val result =
+        QuestionnaireResponseValidator.validateQuestionnaireResponse(
+          questionnaire,
+          questionnaireResponse,
+          context,
+        )
+      assertThat(result["q2"]).isNull()
+      assertThat(result.values.flatten().filterIsInstance<Invalid>()).isEmpty()
+    }
+  }
+
+  @Test
+  fun `required item present in the response is invalid when enableWhen is true`() {
+    val (questionnaire, questionnaireResponse) =
+      questionnaireWithRequiredFollowUp(q1Answer = true, gate = EnablementGate.ENABLE_WHEN)
+
+    runTest {
+      val result =
+        QuestionnaireResponseValidator.validateQuestionnaireResponse(
+          questionnaire,
+          questionnaireResponse,
+          context,
+        )
+      assertThat(result["q2"]!!.single()).isInstanceOf(Invalid::class.java)
+      assertThat((result["q2"]!!.single() as Invalid).getSingleStringValidationMessage())
+        .isEqualTo("Missing answer for required field.")
+    }
+  }
+
+  @Test
+  fun `required item present in the response is ignored when enableWhenExpression is false`() {
+    val (questionnaire, questionnaireResponse) =
+      questionnaireWithRequiredFollowUp(
+        q1Answer = false,
+        gate = EnablementGate.ENABLE_WHEN_EXPRESSION,
+      )
+
+    runTest {
+      val result =
+        QuestionnaireResponseValidator.validateQuestionnaireResponse(
+          questionnaire,
+          questionnaireResponse,
+          context,
+        )
+      assertThat(result["q2"]).isNull()
+      assertThat(result.values.flatten().filterIsInstance<Invalid>()).isEmpty()
+    }
+  }
+
+  @Test
+  fun `required item present in the response is invalid when enableWhenExpression is true`() {
+    val (questionnaire, questionnaireResponse) =
+      questionnaireWithRequiredFollowUp(
+        q1Answer = true,
+        gate = EnablementGate.ENABLE_WHEN_EXPRESSION,
+      )
+
+    runTest {
+      val result =
+        QuestionnaireResponseValidator.validateQuestionnaireResponse(
+          questionnaire,
+          questionnaireResponse,
+          context,
+        )
+      assertThat(result["q2"]!!.single()).isInstanceOf(Invalid::class.java)
+      assertThat((result["q2"]!!.single() as Invalid).getSingleStringValidationMessage())
+        .isEqualTo("Missing answer for required field.")
     }
   }
 
@@ -1841,5 +1919,73 @@ class QuestionnaireResponseValidatorTest {
         }
       }
     assertThat(exception.message).isEqualTo(message)
+  }
+
+  private enum class EnablementGate {
+    ENABLE_WHEN,
+    ENABLE_WHEN_EXPRESSION,
+  }
+
+  /**
+   * q1 is a boolean. q2 is required, unanswered, and present in the response. Enablement is
+   * `q1 = true`, either as enableWhen or as enableWhenExpression.
+   */
+  private fun questionnaireWithRequiredFollowUp(
+    q1Answer: Boolean,
+    gate: EnablementGate,
+  ): Pair<Questionnaire, QuestionnaireResponse> {
+    val questionnaire =
+      Questionnaire().apply {
+        url = "questionnaire-1"
+        addItem(
+          Questionnaire.QuestionnaireItemComponent().apply {
+            linkId = "q1"
+            type = Questionnaire.QuestionnaireItemType.BOOLEAN
+          },
+        )
+        addItem(
+          Questionnaire.QuestionnaireItemComponent().apply {
+            linkId = "q2"
+            type = Questionnaire.QuestionnaireItemType.BOOLEAN
+            required = true
+            when (gate) {
+              EnablementGate.ENABLE_WHEN ->
+                addEnableWhen(
+                  Questionnaire.QuestionnaireItemEnableWhenComponent()
+                    .setQuestion("q1")
+                    .setOperator(Questionnaire.QuestionnaireItemOperator.EQUAL)
+                    .setAnswer(BooleanType(true)),
+                )
+              EnablementGate.ENABLE_WHEN_EXPRESSION ->
+                addExtension().apply {
+                  url = EXTENSION_ENABLE_WHEN_EXPRESSION_URL
+                  setValue(
+                    Expression().apply {
+                      language = "text/fhirpath"
+                      expression =
+                        "%resource.repeat(item).where(linkId='q1').answer.value = true"
+                    },
+                  )
+                }
+            }
+          },
+        )
+      }
+    val questionnaireResponse =
+      QuestionnaireResponse().apply {
+        this.questionnaire = "questionnaire-1"
+        addItem(
+          QuestionnaireResponse.QuestionnaireResponseItemComponent().apply {
+            linkId = "q1"
+            addAnswer(
+              QuestionnaireResponse.QuestionnaireResponseItemAnswerComponent().apply {
+                value = BooleanType(q1Answer)
+              },
+            )
+          },
+        )
+        addItem(QuestionnaireResponse.QuestionnaireResponseItemComponent().apply { linkId = "q2" })
+      }
+    return questionnaire to questionnaireResponse
   }
 }
