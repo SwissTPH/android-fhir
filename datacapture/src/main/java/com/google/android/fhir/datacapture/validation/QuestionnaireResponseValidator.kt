@@ -129,6 +129,9 @@ object QuestionnaireResponseValidator {
           questionnaireResponseItem,
         )
 
+      // `required` is enforced only while this item is enabled. A false enableWhen
+      // or enableWhenExpression skips the item even when it is still present,
+      // unanswered, and marked required on the Questionnaire.
       if (enabled) {
         validateQuestionnaireResponseItem(
           questionnaireItem,
