@@ -113,7 +113,10 @@ fun Project.publishArtifact(artifact: LibraryArtifact) {
   val githubActions = project.providers.environmentVariable("GITHUB_ACTIONS").isPresent
   val artifactVersionSuffix = System.getenv("ARTIFACT_VERSION_SUFFIX")
   val publishVersion =
-    if (githubActions && !artifactVersionSuffix.isNullOrBlank()) {
+    if (githubActions && artifactVersionSuffix?.startsWith("swisstph") == true) {
+      // A SwissTPH release (tag swisstph-N): a release version, not a snapshot
+      "${artifact.version.removeSuffix("-SNAPSHOT")}-$artifactVersionSuffix"
+    } else if (githubActions && !artifactVersionSuffix.isNullOrBlank()) {
       "${artifact.version}-$artifactVersionSuffix"
     } else {
       artifact.version

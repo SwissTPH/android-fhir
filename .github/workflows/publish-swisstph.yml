@@ -1,0 +1,40 @@
+# Publishes the libraries to this repository's GitHub Packages when a tag swisstph-N is pushed:
+# org.smartregister:<artifact>:<version without -SNAPSHOT>-swisstph.N
+# (e.g. org.smartregister:data-capture:1.3.0-preview10-swisstph.1).
+#
+# Consumers add the repository (a token with read:packages is needed, even for a public package):
+#   maven {
+#     url = uri("https://maven.pkg.github.com/SwissTPH/android-fhir")
+#     credentials { username = <github user>; password = <token with read:packages> }
+#   }
+name: "Publish SwissTPH release"
+
+on:
+  push:
+    tags:
+      - "swisstph-*"
+
+permissions:
+  contents: write # commonSetup submits the dependency graph
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Setup machine
+        uses: ./.github/actions/commonSetup
+
+      - name: Version suffix from the tag
+        id: version
+        run: echo "suffix=swisstph.${GITHUB_REF_NAME#swisstph-}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish to GitHub Packages
+        run: ./gradlew publishReleasePublicationToCIRepository --full-stacktrace
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY_URL: "https://maven.pkg.github.com/${{ github.repository }}"
+          ARTIFACT_VERSION_SUFFIX: ${{ steps.version.outputs.suffix }}
